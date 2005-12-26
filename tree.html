@@ -1,0 +1,195 @@
+<html>
+<head>
+    <link rel="stylesheet" type="text/css" href="style.css">
+    <script type="text/javascript" src="prototype.js"></script>
+    <script type="text/javascript" src="data.functional.array.js"></script>
+    <script type="text/javascript">
+    <!--
+        function $A ( a ) {
+            var ret = [];
+            for ( var i=0;  i < a.length;  i++ ) ret.push(a[i]);
+            return ret;
+        }
+    
+        function getText ( node ) {
+            switch ( node.nodeType ) {
+                case 1:  // ELEMENT_NODE
+                    return $A(node.childNodes).map(function(it){
+                        return getText(it);
+                    }).join("");
+                case 3:  // TEXT_NODE
+                case 4:  // CDATA_SECTION_NODE
+                    return node.nodeValue;
+                default:
+                    return "";
+            }
+        }
+    
+        function setDragAndDrop ( el, handler ) {
+            var mouse_down = false;
+            var dragged    = false;
+            var start, move, end;
+            if ( typeof handler == "function" ) {
+                move = handler;
+            }
+            else {
+                if ( typeof handler.start == "function" ) start = handler.start;
+                if ( typeof handler.move  == "function" ) move  = handler.move;
+                if ( typeof handler.end   == "function" ) end   = handler.end;
+            }
+            Event.observe(el, "mousedown", function(){
+                mouse_down = true;
+            }, false);
+            Event.observe(el, "mouseup", function(){
+                if ( dragged && end ) end.apply(this, arguments);
+                mouse_down = dragged = false;
+            }, false);
+            Event.observe(el, "mousemove", function(){
+                if ( dragged ) {
+                    if ( move ) move.apply(this, arguments);
+                }
+                else if ( mouse_down ) {
+                    if ( start ) start.apply(this, arguments);
+                    dragged = true;
+                }
+            }, false);
+            return true;
+        }
+
+
+        var article = [];
+        
+        function Article ( xml ) {
+            this.id       = xml.getAttributeNode("id").value;
+            this.opinion  = xml.getAttributeNode("opinion").value;
+            this.question = xml.getAttributeNode("question").value;
+            this.confirm  = xml.getAttributeNode("confirm").value;
+            this.progress = xml.getAttributeNode("progress").value;
+            this.memo     = xml.getAttributeNode("memo").value;
+            this.name     = getText( xml.getElementsByTagName("name")[0] );
+            this.mail     = getText( xml.getElementsByTagName("mail")[0] );
+            this.subject  = getText( xml.getElementsByTagName("subject")[0] );
+            this.date     = getText( xml.getElementsByTagName("date")[0] );
+            this.body     = getText( xml.getElementsByTagName("body")[0] );
+            this.children = $A( xml.getElementsByTagName("child") ).map(function(it){ return getText(it); });
+            this.reference = $A( xml.getElementsByTagName("referent") ).map(function(it){ return getText(it); });
+            article[this.id] = this;
+        }
+    
+        function fill ( el, id ) {
+            el = $(el);
+            var i = 0;
+            var timer = setInterval(function(){
+                el.innerHTML = "Now loading... " + ['b', '^', '\', '_'][i=(i+1)%4];
+            }, 125);
+            new Ajax.Request(
+                "article/",
+                {
+                    //method    : "GET",
+                    //parameters: id  ?  "id=" + id  :  "",
+                    postBody: id  ?  "id=" + id  :  undefined,
+                    onFailure : function ( req ) {
+                                    clearInterval(timer);
+                                    el.innerHTML = "Failed.";
+                                },
+                    onSuccess : function ( req ) {
+                                    clearInterval(timer);
+                                    while ( el.hasChildNodes() ) el.removeChild(el.lastChild);
+                                    var a = $A(req.responseXML.getElementsByTagName("article")).map(function(it){return new Article(it)});
+                                    if ( a.length ) {
+                                        a.sort(function(x,y){
+                                            return x.date < y.date  ?  -1  :
+                                                   x.date > y.date  ?   1  :  0;
+                                        });
+                                        a.forEach(function(it){
+                                            el.appendChild( structArticle(it) );
+                                        });
+                                    }
+                                    else {
+                                        el.innerHTML = "<span style='color:gray;'>No child.</span>";
+                                    }
+                                }
+                }
+            );
+        }
+        
+        function structArticle ( art ) {
+            if ( !(art instanceof Article) ) art = article[Math.floor(art)];
+            if ( !art ) throw new Error("Invalid article");
+
+            var children = document.createElement("div");
+            children.className = "children";
+            children.style.display = "none";
+
+            var fold = document.createElement("span");
+            fold.innerHTML = "(+)";
+            fold.style.cursor = "pointer";
+            var open=false, loaded=false;
+            fold.onclick = function ( ) {
+                if ( open ) {
+                    open = false;
+                    children.style.display = "none";
+                    fold.innerHTML = "(+)";
+                }
+                else {
+                    open = true;
+                    fold.innerHTML = "(-)";
+                    children.style.display = "";
+                    if ( !loaded ) {
+                        loaded = true;
+                        fill(children, art.children);
+                    }
+                }
+            };
+            
+            var subject = document.createElement("a");
+            subject.className = "subject";
+            subject.href = "/forum/?mode=single&id=" + art.id;
+            subject.appendChild(document.createTextNode(art.subject));
+            
+            var name = document.createElement("a");
+            name.className = "name";
+            if ( art.mail ) name.href = "mailto:" + art.mail;
+            name.appendChild(document.createTextNode(art.name));
+            
+            var article = document.createElement("div");
+            article.appendChild( fold );
+            article.appendChild( document.createTextNode(" [" + art.id + "]") );
+            article.appendChild( subject );
+            article.appendChild( document.createTextNode(" -- ") );
+            article.appendChild( name );
+            article.appendChild( document.createTextNode(" (" + art.date + ")") );
+            
+            var div = document.createElement("div");
+            div.appendChild( article );
+            div.appendChild( children );
+            return div;
+        }
+    // -->
+    </script>
+</head>
+<body onLoad="fill('tree');">
+    <div id="tree"></div>
+    
+    <div id="test" style="position:absolute; left:0; top:0; background-color:#A0A0A0;">
+        Let's DnD!
+    </div>
+    <script type="text/javascript">
+        var x, y;
+        setDragAndDrop("test", {
+            start: function(e){
+                x = Event.pointerX(e);
+                y = Event.pointerY(e);
+            }.bindAsEventListener($("test")),
+            move: function(e){
+                var X = Event.pointerX(e);
+                var Y = Event.pointerY(e);
+                this.style.left = parseInt(this.style.left) + (X - x);
+                this.style.top  = parseInt(this.style.top)  + (Y - y);
+                x = X;
+                y = Y;
+            }.bindAsEventListener($("test"))
+        });
+    </script>
+</body>
+</html>

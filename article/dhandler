@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<forum>
+    <& .articles, $id &>
+</forum>
+
+
+
+<%once>
+    use utf8;
+    use Encode;
+    use DBI;
+    use HTMLUtils qw(:all);
+</%once>
+<%shared>
+    my $dbh;
+    my $sth_article;
+    my $sth_root;
+    my $sth_children;
+    my $sth_references;
+</%shared>
+
+<%args>
+    $id   => undef
+    $xslt => undef
+</%args>
+
+<%init>
+    $r->content_type("text/xml; charset=UTF-8");
+    my ($i, $mode) = split /\//, $m->dhandler_arg;
+    $id = $i                                          if length $i;
+    return $m->cmp("prop.mhtml", %ARGS, mode=>$mode)  if defined $mode;
+
+    $dbh = DBI->connect("dbi:Pg:database=forum;host=second-xp;port=5432", "forum", "forum",
+                           {AutoCommit=>0,  PrintError=>0, RaiseError=>1}                     );
+    $r->push_handlers(PerlCleanupHandler => sub{ $dbh->rollback; $dbh->disconnect });
+
+    $sth_article = $dbh->prepare(q{
+        SELECT id,
+               name,
+               mail,
+               subject,
+               date,
+               body,
+               opinion,
+               question,
+               confirm,
+               progress,
+               memo,
+               parent
+          FROM article
+         WHERE id = ?;
+    });
+
+    $sth_root = $dbh->prepare(q{
+        SELECT id,
+               name,
+               mail,
+               subject,
+               date,
+               body,
+               opinion,
+               question,
+               confirm,
+               progress,
+               memo,
+               parent
+          FROM article
+         WHERE parent IS NULL;
+    });
+
+    $sth_children = $dbh->prepare(q{
+        SELECT id
+          FROM article
+         WHERE parent = ?;
+    });
+
+    $sth_references = $dbh->prepare(q{
+        SELECT referent
+          FROM reference
+         WHERE referrer = ?;
+    });
+</%init>
+
+
+<%def .articles>
+%    local $_ = shift;
+%    if ( defined $_ ) {
+%        foreach ( split /\D+/ ) {
+%            $sth_article->execute($_);
+%            my $a = $sth_article->fetchrow_hashref  or next;
+%            $sth_article->finish;
+            <& .article, $a &>
+%        }
+%    }
+%    else {
+%        $sth_root->execute;
+%        while ( my $a = $sth_root->fetchrow_hashref ) {
+            <& .article, $a &>
+%        }
+%        $sth_root->finish;
+%    }
+</%def>
+
+
+<%def .article>
+%    our %a;
+%    local *a = shift;
+    <article id="<% $a{id} %>" parent="<% $a{parent} %>" opinion="<% $a{opinion} %>" question="<% $a{question} %>" confirm="<% $a{confirm} %>" progress="<% $a{progress} %>" memo="<% $a{memo} %>">
+        <name><% escape $a{name} %></name>
+        <mail><% escape $a{mail} %></mail>
+        <subject><% escape $a{subject} %></subject>
+        <date><% escape $a{date} %></date>
+        <body><% escape $a{body} %></body>
+        <children>
+%            $sth_children->execute($a{id});
+%            foreach ( @{ $sth_children->fetchall_arrayref } ) {
+                <child><% $_->[0] %></child>
+%            }
+%            $sth_children->finish;
+        </children>
+        <references>
+%            $sth_references->execute($a{id});
+%            foreach ( @{ $sth_references->fetchall_arrayref } ) {
+                <referent><% $_->[0] %></referent>
+%            }
+%            $sth_references->finish;
+        </references>
+    </article>
+</%def>
+
