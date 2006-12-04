@@ -6,3 +6,11 @@
 	font-weight: bold;
 }
 
+.article_window {
+	border: solid 1px black;
+	background-color: white;
+}
+
+.window_title {
+	background-color: #EEEEEE;
+}
