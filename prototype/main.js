@@ -27,7 +27,7 @@ function getText ( node ) {
 
 
 
-var article = [];
+var article = {};
 
 function Article ( xml ) {
     this.id       = xml.getAttributeNode("id").value;
@@ -48,44 +48,51 @@ function Article ( xml ) {
 
 
 
-//@export fill
-function fill ( el, id ) {
+//@export main
+function main ( el ) {
     el = $(el);
-    var i = 0;
-    var timer = setInterval(function(){
-        el.innerHTML = "Now loading... " + ["\uFF5C", "\uFF0F", "\u2015", "\uFF3C"][i=(i+1)%4];
-    }, 125);
+    if ( !el ) throw new Error("can't find corresponding element");
+    var timer = loadingAnime(el);
     new Ajax.Request(
         "../article/",
         {
-            //method    : "GET",
-            //parameters: id  ?  "id=" + id  :  "",
-            postBody: id  ?  "id=" + id  :  undefined,
             onFailure : function ( req ) {
                             clearInterval(timer);
                             el.innerHTML = "Failed.";
                         },
             onSuccess : function ( req ) {
                             clearInterval(timer);
-                            while ( el.hasChildNodes() ) el.removeChild(el.lastChild);
                             var a = $A(req.responseXML.getElementsByTagName("article")).map(function(it){return new Article(it)});
-                            if ( a.length ) {
-                                a.sort(function(x,y){
-                                    return x.date < y.date  ?  -1  :
-                                           x.date > y.date  ?   1  :  0;
-                                });
-                                a.forEach(function(it){
-                                    el.appendChild( structArticle(it) );
-                                });
-                            }
-                            else {
-                                el.innerHTML = "<span style='color:gray;'>No child.</span>";
-                            }
+                            structChildren(el, a);
+                            backgroundLoad(a, function(){});
                         }
         }
     );
 }
 
+
+function loadingAnime ( el ) {
+    var i = 0;
+    return setInterval(function(){
+        el.innerHTML = "Now loading... " + ["\uFF5C", "\uFF0F", "\u2015", "\uFF3C"][i=(i+1)%4];
+    }, 125);
+}
+
+
+function structChildren ( el, a ) {
+    while ( el.hasChildNodes() ) el.removeChild(el.lastChild);
+    if ( a.length ) {
+        a.sort(function(x,y){
+            return x.date < y.date  ?  -1  :
+                   x.date > y.date  ?   1  :  0;
+        });
+        a.forEach(function(it){
+            el.appendChild( structArticle(it) );
+        });
+    } else {
+        el.innerHTML = "<span style='color:gray;'>No child.</span>";
+    }
+}
 
 
 function structArticle ( art ) {
@@ -143,6 +150,67 @@ function structArticle ( art ) {
     div.appendChild( children );
     return div;
 }
+
+
+function backgroundLoad ( arts, cont ) {
+    var i = -1;
+    return function self ( ) {
+        if ( ++i >= arts.length ) {
+            return cont();
+        } else {
+            return backgroundLoadChildren(arts[i].children, self);
+        }
+    }();
+}
+
+function backgroundLoadChildren ( ids, cont ) {
+    if ( !ids.length ) {
+        return cont();
+    } else {
+        new Ajax.Request(
+            "../article/",
+            {
+                postBody: "id=" + ids,
+                onSuccess : function ( req ) {
+                        var a = $A( req.responseXML.getElementsByTagName("article") ).map(function(it){
+                                      return new Article(it);
+                                });
+                        backgroundLoad(a, cont);
+                    }
+            }
+        );
+    }
+}
+
+
+
+//@export fill
+function fill ( el, id ) {
+    el = $(el);
+    if ( id.every(function(it){ return article[it]; }) ) {
+        structChildren(el, id.map(function(it){
+            return article[it];
+        }));
+    } else {
+        var timer = loadingAnime(el);
+        new Ajax.Request(
+            "../article/",
+            {
+                postBody: id  ?  "id=" + id  :  undefined,
+                onFailure : function ( req ) {
+                                clearInterval(timer);
+                                el.innerHTML = "Failed.";
+                            },
+                onSuccess : function ( req ) {
+                                clearInterval(timer);
+                                var a = $A(req.responseXML.getElementsByTagName("article")).map(function(it){return new Article(it)});
+                                structChildren(el, a);
+                            }
+            }
+        );
+    }
+}
+
 
 
 
