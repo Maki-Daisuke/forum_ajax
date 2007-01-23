@@ -57,15 +57,21 @@ function main ( el ) {
         "../article/",
         {
             onFailure : function ( req ) {
-                            clearInterval(timer);
-                            el.innerHTML = "Failed.";
-                        },
+                clearInterval(timer);
+                el.innerHTML = "Failed.";
+            },
             onSuccess : function ( req ) {
-                            clearInterval(timer);
-                            var a = $A(req.responseXML.getElementsByTagName("article")).map(function(it){return new Article(it)});
-                            structChildren(el, a);
-                            backgroundLoad(a, function(){});
-                        }
+                clearInterval(timer);
+                var a = $A(req.responseXML.getElementsByTagName("article")).map(function(it){return new Article(it)});
+                structChildren(el, a);
+                var i = 0;
+                function loop ( ) {
+                    if ( i < a.length ) {
+                        backgroundLoad(a[i++].children, loop);
+                    }
+                }
+                loop();
+            }
         }
     );
 }
@@ -152,34 +158,31 @@ function structArticle ( art ) {
 }
 
 
-function backgroundLoad ( arts, cont ) {
-    var i = -1;
-    return function self ( ) {
-        if ( ++i >= arts.length ) {
-            return cont();
-        } else {
-            return backgroundLoadChildren(arts[i].children, self);
-        }
-    }();
-}
-
-function backgroundLoadChildren ( ids, cont ) {
-    if ( !ids.length ) {
-        return cont();
+function getArticle ( id, cont ) {
+    if ( article[id] ) {
+        cont(article[id]);
     } else {
         new Ajax.Request(
-            "../article/",
-            {
-                postBody: "id=" + ids,
-                onSuccess : function ( req ) {
-                        var a = $A( req.responseXML.getElementsByTagName("article") ).map(function(it){
-                                      return new Article(it);
-                                });
-                        backgroundLoad(a, cont);
-                    }
-            }
+            "../article/?id=" + id,
+            {onSuccess : function ( req ) {
+                cont(new Article(req.responseXML.getElementsByTagName("article")[0]));
+            }}
         );
     }
+}
+
+function backgroundLoad ( ids, cont ) {
+    var i = 0;
+    function loop ( ) {
+        if ( i < ids.length ) {
+            getArticle(ids[i++], function(a){
+                backgroundLoad(a.children, loop);
+            });
+        } else {
+            cont();
+        }
+    }
+    loop();
 }
 
 

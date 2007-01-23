@@ -61,7 +61,8 @@ function main ( el ) {
     th.kill();
     var a = $A(res.responseXML.getElementsByTagName("article")).map(function(it){return new Article(it)});
     structChildren(el, a);
-    backgroundLoad(a);
+    var i = 0;
+    while ( i < a.length ) backgroundLoad(a[i++].children);
 }
 main = eval(Thread.prepare(main));
 
@@ -158,15 +159,11 @@ function getArticle ( id ) {
 }
 getArticle = eval(Thread.prepare(getArticle));
 
-function backgroundLoad ( arts ) {
+function backgroundLoad ( ids ) {
     var i = 0;
-    while ( i < arts.length ) {
-        var j = 0;
-        var a = {};
-        while ( j < arts[i].children.length ) a[j] = getArticle(arts[i].children[j++]);
-        a.length = j;
-        backgroundLoad(a);
-        i++;
+    while ( i < ids.length ) {
+        var a = getArticle(ids[i++]);
+        backgroundLoad(a.children);
     }
 }
 backgroundLoad = eval(Thread.prepare(backgroundLoad));
