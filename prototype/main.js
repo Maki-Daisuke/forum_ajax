@@ -3,46 +3,15 @@
 
 //@require Data.Functional.Array
 
-//@require Util.Arrayize
-var $A = Util.Arrayize.arrayize;
-
 //@require WebBrowser.GUI.DragAndDrop
 var setDnD = WebBrowser.GUI.setDragAndDrop;
 
 
 
-function getText ( node ) {
-    switch ( node.nodeType ) {
-        case 1:  // ELEMENT_NODE
-            return $A(node.childNodes).map(function(it){
-                return getText(it);
-            }).join("");
-        case 3:  // TEXT_NODE
-        case 4:  // CDATA_SECTION_NODE
-            return node.nodeValue;
-        default:
-            return "";
-    }
-}
-
-
-
 var article = {};
 
-function Article ( xml ) {
-    this.id       = xml.getAttributeNode("id").value;
-    this.opinion  = xml.getAttributeNode("opinion").value;
-    this.question = xml.getAttributeNode("question").value;
-    this.confirm  = xml.getAttributeNode("confirm").value;
-    this.progress = xml.getAttributeNode("progress").value;
-    this.memo     = xml.getAttributeNode("memo").value;
-    this.name     = getText( xml.getElementsByTagName("name")[0] );
-    this.mail     = getText( xml.getElementsByTagName("mail")[0] );
-    this.subject  = getText( xml.getElementsByTagName("subject")[0] );
-    this.date     = getText( xml.getElementsByTagName("date")[0] );
-    this.body     = getText( xml.getElementsByTagName("body")[0] );
-    this.children = $A( xml.getElementsByTagName("child") ).map(function(it){ return getText(it); });
-    this.reference = $A( xml.getElementsByTagName("referent") ).map(function(it){ return getText(it); });
+function Article ( hash ) {
+    for ( var i in hash ) this[i] = hash[i];
     article[this.id] = this;
 }
 
@@ -62,7 +31,7 @@ function main ( el ) {
             },
             onSuccess : function ( req ) {
                 clearInterval(timer);
-                var a = $A(req.responseXML.getElementsByTagName("article")).map(function(it){return new Article(it)});
+                var a = eval(req.responseText).map(function(it){return new Article(it)});
                 structChildren(el, a);
                 var i = 0;
                 function loop ( ) {
@@ -162,12 +131,13 @@ function getArticle ( id, cont ) {
     if ( article[id] ) {
         cont(article[id]);
     } else {
-        new Ajax.Request(
-            "../article/?id=" + id,
-            {onSuccess : function ( req ) {
-                cont(new Article(req.responseXML.getElementsByTagName("article")[0]));
-            }}
-        );
+        new Ajax.Request("../article/", {
+            method: "POST",
+            postBody: "id=" + id,
+            onSuccess : function ( req ) {
+                cont(new Article(eval(req.responseText)[0]));
+            }
+        });
     }
 }
 
@@ -190,28 +160,20 @@ function backgroundLoad ( ids, cont ) {
 //@export fill
 function fill ( el, id ) {
     el = $(el);
-    if ( id.every(function(it){ return article[it]; }) ) {
-        structChildren(el, id.map(function(it){
-            return article[it];
-        }));
-    } else {
-        var timer = loadingAnime(el);
-        new Ajax.Request(
-            "../article/",
-            {
-                postBody: id  ?  "id=" + id  :  undefined,
-                onFailure : function ( req ) {
-                                clearInterval(timer);
-                                el.innerHTML = "Failed.";
-                            },
-                onSuccess : function ( req ) {
-                                clearInterval(timer);
-                                var a = $A(req.responseXML.getElementsByTagName("article")).map(function(it){return new Article(it)});
-                                structChildren(el, a);
-                            }
-            }
-        );
+    var timer = loadingAnime(el);
+    var i = 0;
+    var articles = [];
+    function loop ( a ) {
+        articles.push(a);
+        if ( i < id.length ) {
+            getArticle(id[i++], loop);
+        } else {
+            clearInterval(timer);
+            articles.shift();
+            structChildren(el, articles)
+        }
     }
+    loop(null);
 }
 
 
