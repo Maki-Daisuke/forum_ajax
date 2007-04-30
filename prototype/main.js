@@ -25,6 +25,7 @@ function main ( el ) {
     new Ajax.Request(
         "../article/",
         {
+            method    : "GET",
             onFailure : function ( req ) {
                 clearInterval(timer);
                 el.innerHTML = "Failed.";
@@ -131,9 +132,8 @@ function getArticle ( id, cont ) {
     if ( article[id] ) {
         cont(article[id]);
     } else {
-        new Ajax.Request("../article/", {
-            method: "POST",
-            postBody: "id=" + id,
+        new Ajax.Request("../article/?id=" + id, {
+            method: "GET",
             onSuccess : function ( req ) {
                 cont(new Article(eval(req.responseText)[0]));
             }
