@@ -16,38 +16,10 @@ var setDnD = WebBrowser.GUI.setDragAndDrop;
 
 
 
-function getText ( node ) {
-    switch ( node.nodeType ) {
-        case 1:  // ELEMENT_NODE
-            return $A(node.childNodes).map(function(it){
-                return getText(it);
-            }).join("");
-        case 3:  // TEXT_NODE
-        case 4:  // CDATA_SECTION_NODE
-            return node.nodeValue;
-        default:
-            return "";
-    }
-}
-
-
-
 var article = {};
 
-function Article ( xml ) {
-    this.id       = xml.getAttributeNode("id").value;
-    this.opinion  = xml.getAttributeNode("opinion").value;
-    this.question = xml.getAttributeNode("question").value;
-    this.confirm  = xml.getAttributeNode("confirm").value;
-    this.progress = xml.getAttributeNode("progress").value;
-    this.memo     = xml.getAttributeNode("memo").value;
-    this.name     = getText( xml.getElementsByTagName("name")[0] );
-    this.mail     = getText( xml.getElementsByTagName("mail")[0] );
-    this.subject  = getText( xml.getElementsByTagName("subject")[0] );
-    this.date     = getText( xml.getElementsByTagName("date")[0] );
-    this.body     = getText( xml.getElementsByTagName("body")[0] );
-    this.children = $A( xml.getElementsByTagName("child") ).map(function(it){ return getText(it); });
-    this.reference = $A( xml.getElementsByTagName("referent") ).map(function(it){ return getText(it); });
+function Article ( hash ) {
+    for ( var i in hash ) this[i] = hash[i];
     article[this.id] = this;
 }
 
@@ -59,7 +31,7 @@ function main ( el ) {
     var th = loadingAnime.async(null, [el]);
     var res = get("../article/");
     th.kill();
-    var a = $A(res.responseXML.getElementsByTagName("article")).map(function(it){return new Article(it)});
+    var a = eval(res.responseText).map(function(it){return new Article(it)});
     structChildren(el, a);
     var i = 0;
     while ( i < a.length ) backgroundLoad(a[i++].children);
@@ -154,7 +126,7 @@ function getArticle ( id ) {
         return article[id];
     } else {
         var res = get("../article/?id="+id);
-        return new Article( res.responseXML.getElementsByTagName("article")[0] );
+        return new Article( eval(res.responseText)[0] );
     }
 }
 getArticle = eval(Thread.prepare(getArticle));
