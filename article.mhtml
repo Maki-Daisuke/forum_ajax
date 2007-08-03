@@ -1,0 +1,37 @@
+<html>
+<head>
+<meta http-equiv="Content-type" content="text/html; charset=UTF-8">
+<link rel="stylesheet" href="style.css" type="text/css">
+</head>
+<body>
+    <table border="0">
+        <tbody>
+            <tr><td>Subject</td><td>: <% decode_utf8 $article->subject |h %></td></tr>
+            <tr><td>Name</td><td>: <% decode_utf8 $article->name |h %></td></tr>
+            <tr><td>Date</td><td>: <% decode_utf8 $article->date |h %></td></tr>
+        </tbody>
+    </table>
+    <hr>
+%   local $_ = decode_utf8 $article->body;
+%   s/[\x0D\x0A]{2}/\n/g;
+    <pre><% $_ |h %></pre>
+</body>
+</html>
+
+
+
+<%once>
+    use utf8;
+    use Forum;
+    use Encode qw/decode_utf8/;
+</%once>
+<%args>
+    $id => 1
+</%args>
+<%shared>
+    my $article;
+</%shared>
+<%init>
+    $r->content_type("text/html; charset=UTF-8");
+    $article = Forum::Article->retrieve($id);
+</%init>

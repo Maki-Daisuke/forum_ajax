@@ -1,0 +1,58 @@
+<html>
+<head>
+<meta http-equiv="Content-type" content="text/html; charset=UTF-8">
+<link rel="stylesheet" href="style.css" type="text/css">
+</head>
+<body>
+    <& .articles, Forum::Article->retrieve_roots &>
+</body>
+</html>
+
+
+
+<%once>
+    use utf8;
+    use Forum;
+    use Encode qw/decode_utf8/;
+</%once>
+<%args>
+    $open => ""
+</%args>
+<%shared>
+    my %open;
+</%shared>
+<%init>
+    $r->content_type("text/html; charset=UTF-8");
+    %open = map {($_, 1)} split /,/, $open;
+</%init>
+
+
+<%def .articles>
+%   for my $article ( sort{ $a->date <=> $b->date } @_ ) {
+        <div>
+            <& .article, $article &>
+%           if ( $open{$article->id} ) {
+                <div class="children">
+                    <& .articles, $article->children &>
+                </div>
+%           }
+        </div>
+        
+%   }
+</%def>
+
+
+<%def .article>
+%   my $article = shift;
+    <div>
+%       if ( $open{$article->id} ) {
+            <a class="folder_button" href="?open=<% join ",", grep{$_ != $article->id} keys %open |u %>">(-)</a>
+%       } else {
+            <a class="folder_button" href="?open=<% join ",", keys %open, $article->id |u %>">(+)</a>
+%       }
+        [<% $article->id |h %>]
+        <a class="subject" href="article.mhtml?id=<% $article->id |u %>"><% decode_utf8 $article->subject |h %></a>
+         -- <span class="name"><% decode_utf8 $article->name |h %></span> (<% decode_utf8 $article->date |h %>)
+    </div>
+</%def>
+

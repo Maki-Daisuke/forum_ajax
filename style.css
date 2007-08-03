@@ -1,0 +1,16 @@
+.children {
+	margin-left: 2em;
+}
+
+.subject, .name {
+	font-weight: bold;
+}
+
+.folder_button, .subject {
+	color: black;
+	text-decoration: none;
+}
+
+pre {
+	line-height: 100%;
+}
